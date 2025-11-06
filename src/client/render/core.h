@@ -17,6 +17,7 @@ class Hud;
 class Minimap;
 class RenderPipeline;
 class RenderTarget;
+class VoxelRayTracer;
 
 class RenderingCore
 {
@@ -25,11 +26,12 @@ protected:
 	Client *client;
 	Hud *hud;
 	ShadowRenderer *shadow_renderer;
+	VoxelRayTracer *ray_tracer;
 
 	RenderPipeline *pipeline;
 
 	v2f virtual_size_scale;
-	v2u32 virtual_size { 0, 0 };
+v2u32 virtual_size { 0, 0 };
 
 public:
 	RenderingCore(IrrlichtDevice *device, Client *client, Hud *hud,
