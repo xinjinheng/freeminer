@@ -67,6 +67,7 @@
 #include "particles.h"
 #include "gettext.h"
 #include "util/tracy_wrapper.h"
+#include "ecosystem.h"
 
 #include <csignal>
 
@@ -498,6 +499,12 @@ void Server::init()
 
 	// Create emerge manager
 	m_emerge = std::make_unique<EmergeManager>(this, m_metrics_backend.get());
+	
+	// Initialize world shard system
+	initWorldShard();
+	
+	// Initialize ecosystem simulator
+	initEcosystemSimulator();
 
 	if (m_more_threads) {
 		m_map_thread =  std::make_unique<MapThread>(this);
@@ -951,6 +958,14 @@ void Server::AsyncRunStep(float dtime, bool initial_step)
 	m_env->getServerMap().step();
 
 	/*
+		Update world shard system - dynamic load balancing and migration
+	*/
+	updateShardLoad();
+	if (needShardMigration()) {
+		startShardMigration();
+	}
+
+	/*
 		Listen to the admin chat, if available
 	*/
 	if (m_admin_chat) {
@@ -1322,17 +1337,23 @@ void Server::AsyncRunStep(float dtime, bool initial_step)
 
 			//delete event;
 
-			if (porting::getTimeMs() > end_ms)
-				break;
-		}
+		if (porting::getTimeMs() > end_ms)
+			break;
+	}
 
 /*
-		if (event_count != 0) {
-			verbosestream << "Server: MapEditEvents modified total "
-				<< block_count << " blocks:" << std::endl;
-			prof.print(verbosestream);
-		}
+	if (event_count != 0) {
+		verbosestream << "Server: MapEditEvents modified total "
+			<< block_count << " blocks:" << std::endl;
+		prof.print(verbosestream);
+	}
 */
+	
+	// Update ecosystem simulator
+	if (m_ecosystem_simulator) {
+		m_ecosystem_simulator->update(dtime);
+	}
+}
 
 		// Send all metadata updates
 		if (!node_meta_updates.empty())

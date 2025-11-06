@@ -460,6 +460,8 @@ set(independent_SRCS
 )
 
 file(GLOB common_HDRS "${CMAKE_CURRENT_SOURCE_DIR}/*.h")
+list(APPEND common_HDRS "${CMAKE_CURRENT_SOURCE_DIR}/worldshard.h")
+list(APPEND common_HDRS "${CMAKE_CURRENT_SOURCE_DIR}/voxelraytracing.h")
 
 # /!\ Consider carefully before adding files here /!\
 set(common_SRCS
@@ -477,6 +479,7 @@ set(common_SRCS
 	filesys.cpp
 	gettext.cpp
 	inventorymanager.cpp
+	voxelraytracing.cpp
 	itemdef.cpp
 	light.cpp
 	main.cpp
@@ -498,6 +501,8 @@ set(common_SRCS
 	servermap.cpp
 	translation.cpp
 	version.cpp
+	worldshard.cpp
+	server_worldshard.cpp
 	voxel.cpp
 	voxelalgorithms.cpp
 	${common_SCRIPT_SRCS}

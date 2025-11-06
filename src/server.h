@@ -43,6 +43,8 @@
 #include <shared_mutex>
 #include <condition_variable>
 
+class WorldShard;
+
 
 //fm:
 #include "stat.h"
@@ -58,6 +60,7 @@ class EnvThread;
 class AbmThread;
 class AbmWorldThread;
 class WorldMergeThread;
+class WorldShard;
 
 
 
@@ -197,7 +200,42 @@ struct ModIPCStore {
 	std::unordered_map<std::string, std::unique_ptr<PackedValue>> map;
 
 	/// @note Should be called without holding the lock.
-	inline void signal() { condvar.notify_all(); }
+    inline void signal() { condvar.notify_all(); }
+
+// ==
+// 世界分片系统
+// ==
+private:
+    std::unique_ptr<WorldShard> m_world_shard;
+
+public:
+    // 初始化世界分片系统
+    bool initWorldShard();
+    
+    // 获取世界分片系统
+    WorldShard* getWorldShard() const { return m_world_shard.get(); }
+    
+    // 更新分片负载
+    void updateShardLoad(const WorldShard::ShardID &shard_id, u32 player_count, u32 block_count);
+    
+    // 检查是否需要迁移分片
+    bool needShardMigration(const WorldShard::ShardID &shard_id) const;
+    
+    // 开始分片迁移
+    bool startShardMigration(const WorldShard::ShardID &shard_id, const std::string &target_server, u16 target_port);
+
+// ==
+// 生态系统模拟器
+// ==
+private:
+    std::unique_ptr<Ecosystem::EcosystemSimulator> m_ecosystem_simulator;
+
+public:
+    // 初始化生态系统模拟器
+    bool initEcosystemSimulator();
+    
+    // 获取生态系统模拟器
+    Ecosystem::EcosystemSimulator* getEcosystemSimulator() const { return m_ecosystem_simulator.get(); }
 };
 
 class Server : public con::PeerHandler, public MapEventReceiver,
