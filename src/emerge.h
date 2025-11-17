@@ -11,6 +11,7 @@
 #include "util/metricsbackend.h"
 #include "mapgen/mapgen.h" // for MapgenParams
 #include "map.h"
+#include "distributed/distributed.h"
 
 #define BLOCK_EMERGE_ALLOW_GEN   (1 << 0)
 #define BLOCK_EMERGE_FORCE_QUEUE (1 << 1)
@@ -126,6 +127,7 @@ public:
 
 	const NodeDefManager *ndef;
 	bool enable_mapgen_debug_info;
+	DistributedManager *distributed_mgr;
 
 	// Generation Notify
 	u32 gen_notify_on = 0;

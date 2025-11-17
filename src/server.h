@@ -32,6 +32,7 @@
 #include "sound.h"
 #include "translation.h"
 #include "script/common/c_types.h" // LuaError
+#include "blockchain/blockchain.h"
 #include <atomic>
 #include <csignal>
 #include <string>
@@ -219,6 +220,12 @@ public:
 	);
 	~Server();
 	DISABLE_CLASS_COPY(Server);
+
+	// Blockchain management
+	BlockchainClient &getBlockchainClient() { return *m_blockchain_client; }
+	const BlockchainClient &getBlockchainClient() const { return *m_blockchain_client; }
+	AssetManager &getAssetManager() { return *m_asset_manager; }
+	const AssetManager &getAssetManager() const { return *m_asset_manager; }
 
 	void start();
 	void stop();
@@ -515,6 +522,10 @@ protected:
 
 	// Mods
 	std::unique_ptr<ServerModManager> m_modmgr;
+
+	// Blockchain
+	std::unique_ptr<BlockchainClient> m_blockchain_client;
+	std::unique_ptr<AssetManager> m_asset_manager;
 
 private:
 	friend class EmergeThread;

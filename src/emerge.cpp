@@ -46,6 +46,7 @@ along with Freeminer.  If not, see <http://www.gnu.org/licenses/>.
 #include "server.h"
 #include "settings.h"
 #include "voxel.h"
+#include "distributed/distributed.h"
 
 EmergeParams::~EmergeParams()
 {
@@ -90,6 +91,7 @@ EmergeManager::EmergeManager(Server *server, MetricsBackend *mb)
 	// initialized later
 	this->mgparams = nullptr;
 	this->biomegen = nullptr;
+	this->distributed_mgr = nullptr;
 
 	// Note that accesses to this variable are not synchronized.
 	// This is because the *only* thread ever starting or stopping
