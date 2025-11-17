@@ -365,6 +365,22 @@ Server::Server(
 	m_path_mod_data = porting::path_user + DIR_DELIM "mod_data";
 	if (!fs::CreateDir(m_path_mod_data))
 		throw ServerError("Failed to create mod data dir");
+
+	// Initialize blockchain
+	std::string server_address = "server_" + bind_addr.toString();
+	m_blockchain_client = std::make_unique<BlockchainClient>(server_address);
+	m_asset_manager = std::make_unique<AssetManager>();
+	
+	// Start blockchain client
+	if (!m_blockchain_client->init({})) {
+		throw ServerError("Failed to initialize blockchain client");
+	}
+	m_blockchain_client->start();
+
+	// Initialize asset manager
+	if (!m_asset_manager->init(server_address)) {
+		throw ServerError("Failed to initialize asset manager");
+	}
 }
 
 Server::~Server()
@@ -389,6 +405,11 @@ Server::~Server()
 
 		stop();
 		delete m_thread;
+	}
+
+	// Stop blockchain client
+	if (m_blockchain_client) {
+		m_blockchain_client->stop();
 	}
 
 	// Stop all emerge activity and finish off mapgen callbacks. Do this before

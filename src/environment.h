@@ -22,6 +22,7 @@
 #include "circuit.h"
 #include "key_value_storage.h"
 #include <unordered_set>
+#include "ai/deep_ai.h"
 //--
 
 #include <list>
@@ -56,6 +57,10 @@ public:
 	Environment(IGameDef *gamedef);
 	virtual ~Environment() = default;
 	DISABLE_CLASS_COPY(Environment);
+
+	// AI management
+	CreatureAI &getCreatureAI() { return m_creature_ai; }
+	const CreatureAI &getCreatureAI() const { return m_creature_ai; }
 
 	/*
 		Step everything in environment.
@@ -142,6 +147,9 @@ protected:
 	 */
 
 	IGameDef *m_gamedef;
+
+	// AI system
+	CreatureAI m_creature_ai;
 
 private:
 	//std::mutex m_time_lock;
