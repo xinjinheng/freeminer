@@ -37,6 +37,11 @@ public:
 	const ModSpec *getModSpec(const std::string &modname) const;
 	void getModNames(std::vector<std::string> &modlist) const;
 
+	// 加载生物群系规则文件
+	bool loadBiomeRules(const std::string &filename);
+	// 热重载生物群系规则文件
+	bool reloadBiomeRules();
+
 	inline const std::vector<ModSpec> &getMods() const {
 		return configuration.getMods();
 	}
@@ -62,4 +67,6 @@ public:
 	 * @param paths result vector
 	 */
 	void getModsMediaPaths(std::vector<std::string> &paths) const;
+private:
+	std::string m_biome_rules_path; // 生物群系规则文件路径
 };

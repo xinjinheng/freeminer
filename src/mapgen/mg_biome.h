@@ -249,9 +249,12 @@ public:
 	MapgenParams * mapgen_params{};
 	weather::heat_t calcBlockHeat(const v3pos_t &p, uint64_t seed, float timeofday, float totaltime, bool use_weather = 1);
 	weather::humidity_t calcBlockHumidity(const v3pos_t &p, uint64_t seed, float timeofday, float totaltime, bool use_weather = 1);
-	//====
+	// ===
 
-	BiomeGen *createBiomeGen(BiomeGenType type, BiomeParams *params, v3s16 chunksize)
+    // 生物群系特征参数插值计算
+    Biome* interpolateBiomes(const Biome *biome1, const Biome *biome2, float weight) const;
+    
+    BiomeGen *createBiomeGen(BiomeGenType type, BiomeParams *params, v3s16 chunksize)
 	{
 		switch (type) {
 		case BIOMEGEN_ORIGINAL:
