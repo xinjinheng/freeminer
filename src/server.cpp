@@ -594,6 +594,10 @@ void Server::init()
 	// init the recipe hashes to speed up crafting
 	m_craftdef->initHashes(this);
 
+	// Load biome rules
+	std::string biome_rules_path = m_path_world + DIR_DELIM "biome_rules.conf";
+	m_modmgr->loadBiomeRules(biome_rules_path);
+
 	// Initialize Environment
 	m_env = new ServerEnvironment(std::move(startup_server_map),
 		this, m_metrics_backend.get());

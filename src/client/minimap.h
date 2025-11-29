@@ -64,6 +64,7 @@ struct MinimapPixel {
 	MapNode n;
 	u16 height;
 	u16 air_count;
+	s16 biome_id; // 生物群系ID
 };
 
 struct MinimapMapblock {
@@ -150,7 +151,8 @@ public:
 	MinimapModeDef getModeDef() const { return data->mode; }
 
 	video::IImage *getMinimapMask();
-	video::ITexture *getMinimapTexture();
+video::ITexture *getMinimapTexture();
+video::SColor getBiomeColor(v3s16 pos, s16 biome_id = -1);
 
 	void blitMinimapPixelsToImageRadar(video::IImage *map_image);
 	void blitMinimapPixelsToImageSurface(video::IImage *map_image,

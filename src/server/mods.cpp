@@ -8,6 +8,9 @@
 #include "scripting_server.h"
 #include "content/subgames.h"
 #include "porting.h"
+#include "mapgen/mapgen_biome_transition.h" // 包含生物群系过渡管理器头文件
+
+extern BiomeTransitionManager g_biome_transition_manager; // 全局生物群系过渡管理器
 
 /**
  * Manage server mods
@@ -25,6 +28,43 @@ ServerModManager::ServerModManager(const std::string &worldpath, SubgameSpec gam
 	std::string worldmt = worldpath + DIR_DELIM + "world.mt";
 	configuration.addModsFromConfig(worldmt, gamespec.addon_mods_paths);
 	configuration.checkConflictsAndDeps();
+}
+
+// 加载生物群系规则文件
+bool ServerModManager::loadBiomeRules(const std::string &filename)
+{
+	if (!fs::PathExists(filename)) {
+		errorstream << "Biome rules file not found: " << filename << std::endl;
+		return false;
+	}
+
+	infostream << "Loading biome rules from: " << filename << std::endl;
+	bool result = g_biome_transition_manager.loadConfiguration(filename);
+	if (result) {
+		m_biome_rules_path = filename;
+		infostream << "Biome rules loaded successfully!" << std::endl;
+	} else {
+		errorstream << "Failed to load biome rules!" << std::endl;
+	}
+	return result;
+}
+
+// 热重载生物群系规则文件
+bool ServerModManager::reloadBiomeRules()
+{
+	if (m_biome_rules_path.empty()) {
+		errorstream << "No biome rules file loaded yet!" << std::endl;
+		return false;
+	}
+
+	infostream << "Reloading biome rules from: " << m_biome_rules_path << std::endl;
+	bool result = g_biome_transition_manager.loadConfiguration(m_biome_rules_path);
+	if (result) {
+		infostream << "Biome rules reloaded successfully!" << std::endl;
+	} else {
+		errorstream << "Failed to reload biome rules!" << std::endl;
+	}
+	return result;
 }
 
 // This function cannot be currenctly easily tested but it should be ASAP

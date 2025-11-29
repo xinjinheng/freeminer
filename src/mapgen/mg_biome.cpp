@@ -99,6 +99,73 @@ BiomeManager *BiomeManager::clone() const
 	return mgr;
 }
 
+
+Biome* BiomeManager::interpolateBiomes(const Biome *biome1, const Biome *biome2, float weight) const {
+    if (!biome1 || !biome2 || weight <= 0.0f)
+        return const_cast<Biome*>(biome2);
+    if (weight >= 1.0f)
+        return const_cast<Biome*>(biome1);
+    
+    // 创建一个新的生物群系对象来存储插值结果
+    Biome *interpolated = new Biome();
+    *interpolated = *biome1; // 复制biome1的基本属性
+    
+    // 插值计算特征参数
+    float inverse_weight = 1.0f - weight;
+    
+    // 深度参数插值
+    interpolated->depth_top = static_cast<s16>(biome1->depth_top * weight + biome2->depth_top * inverse_weight);
+    interpolated->depth_filler = static_cast<s16>(biome1->depth_filler * weight + biome2->depth_filler * inverse_weight);
+    interpolated->depth_water_top = static_cast<s16>(biome1->depth_water_top * weight + biome2->depth_water_top * inverse_weight);
+    interpolated->depth_riverbed = static_cast<s16>(biome1->depth_riverbed * weight + biome2->depth_riverbed * inverse_weight);
+    
+    // 温度和湿度点插值
+    interpolated->heat_point = biome1->heat_point * weight + biome2->heat_point * inverse_weight;
+    interpolated->humidity_point = biome1->humidity_point * weight + biome2->humidity_point * inverse_weight;
+    
+    // 垂直混合参数插值
+    interpolated->vertical_blend = static_cast<s16>(biome1->vertical_blend * weight + biome2->vertical_blend * inverse_weight);
+    
+    // 权重参数插值
+    interpolated->weight = biome1->weight * weight + biome2->weight * inverse_weight;
+    
+    // 节点内容插值（选择占比大的生物群系的节点）
+    // 这里简单实现为选择weight较大的生物群系的节点，更复杂的插值可以后续扩展
+    if (weight > 0.5f) {
+        interpolated->c_top = biome1->c_top;
+        interpolated->c_filler = biome1->c_filler;
+        interpolated->c_stone = biome1->c_stone;
+        interpolated->c_water_top = biome1->c_water_top;
+        interpolated->c_water = biome1->c_water;
+        interpolated->c_river_water = biome1->c_river_water;
+        interpolated->c_riverbed = biome1->c_riverbed;
+        interpolated->c_dust = biome1->c_dust;
+        interpolated->c_cave_liquid = biome1->c_cave_liquid;
+        interpolated->c_dungeon = biome1->c_dungeon;
+        interpolated->c_dungeon_alt = biome1->c_dungeon_alt;
+        interpolated->c_dungeon_stair = biome1->c_dungeon_stair;
+        interpolated->c_ice = biome1->c_ice;
+        interpolated->c_top_cold = biome1->c_top_cold;
+    } else {
+        interpolated->c_top = biome2->c_top;
+        interpolated->c_filler = biome2->c_filler;
+        interpolated->c_stone = biome2->c_stone;
+        interpolated->c_water_top = biome2->c_water_top;
+        interpolated->c_water = biome2->c_water;
+        interpolated->c_river_water = biome2->c_river_water;
+        interpolated->c_riverbed = biome2->c_riverbed;
+        interpolated->c_dust = biome2->c_dust;
+        interpolated->c_cave_liquid = biome2->c_cave_liquid;
+        interpolated->c_dungeon = biome2->c_dungeon;
+        interpolated->c_dungeon_alt = biome2->c_dungeon_alt;
+        interpolated->c_dungeon_stair = biome2->c_dungeon_stair;
+        interpolated->c_ice = biome2->c_ice;
+        interpolated->c_top_cold = biome2->c_top_cold;
+    }
+    
+    return interpolated;
+}
+
 ////////////////////////////////////////////////////////////////////////////////
 
 void BiomeParamsOriginal::readParams(const Settings *settings)

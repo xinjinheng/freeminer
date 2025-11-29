@@ -14,6 +14,7 @@
 #include "client/renderingengine.h"
 #include "client/texturesource.h"
 #include "gettext.h"
+#include "biome.h"
 
 
 #include "profiler.h"
@@ -403,48 +404,52 @@ void Minimap::setAngle(f32 angle)
 
 void Minimap::blitMinimapPixelsToImageRadar(video::IImage *map_image)
 {
-	video::SColor c(240, 0, 0, 0);
-	for (s16 x = 0; x < data->mode.map_size; x++)
-	for (s16 z = 0; z < data->mode.map_size; z++) {
-		MinimapPixel *mmpixel = &data->minimap_scan[x + z * data->mode.map_size];
-
-		if (mmpixel->air_count > 0)
-			c.setGreen(core::clamp(core::round32(32 + mmpixel->air_count * 8), 0, 255));
-		else
-			c.setGreen(0);
-
-		map_image->setPixel(x, data->mode.map_size - z - 1, c);
+	MinimapData *data = this->data.get();
+	const MinimapModeDef &mode = data->mode;
+	v3s16 pos = data->pos;
+	
+	for (s16 x = 0; x < mode.map_size; x++) {
+	for (s16 z = 0; z < mode.map_size; z++) {
+		MinimapPixel *mmpixel = &data->minimap_scan[x + z * mode.map_size];
+		
+		// 计算世界坐标
+		s16 world_x = pos.X - mode.map_size / 2 + x;
+		s16 world_z = pos.Z - mode.map_size / 2 + z;
+		v3s16 world_pos(world_x, mmpixel->height, world_z);
+		
+		// 获取生物群系颜色
+		video::SColor color = getBiomeColor(world_pos, mmpixel->biome_id);
+		
+		map_image->setPixel(x, z, color);
 	}
 }
 
 void Minimap::blitMinimapPixelsToImageSurface(
 	video::IImage *map_image, video::IImage *heightmap_image)
 {
-	// This variable creation/destruction has a 1% cost on rendering minimap
-	video::SColor tilecolor;
-	for (s16 x = 0; x < data->mode.map_size; x++)
-	for (s16 z = 0; z < data->mode.map_size; z++) {
-		MinimapPixel *mmpixel = &data->minimap_scan[x + z * data->mode.map_size];
-
-		const ContentFeatures &f = m_ndef->get(mmpixel->n);
-		const TileDef *tile = &f.tiledef[0];
-
-		// Color of the 0th tile (mostly this is the topmost)
-		if(tile->has_color)
-			tilecolor = tile->color;
-		else
-			mmpixel->n.getColor(f, &tilecolor);
-
-		tilecolor.setRed(tilecolor.getRed() * f.minimap_color.getRed() / 255);
-		tilecolor.setGreen(tilecolor.getGreen() * f.minimap_color.getGreen() / 255);
-		tilecolor.setBlue(tilecolor.getBlue() * f.minimap_color.getBlue() / 255);
-		tilecolor.setAlpha(240);
-
-		map_image->setPixel(x, data->mode.map_size - z - 1, tilecolor);
-
-		u32 h = mmpixel->height;
-		heightmap_image->setPixel(x,data->mode.map_size - z - 1,
-			video::SColor(255, h, h, h));
+	MinimapData *data = this->data.get();
+	const MinimapModeDef &mode = data->mode;
+	v3s16 pos = data->pos;
+	
+	for (s16 x = 0; x < mode.map_size; x++) {
+	for (s16 z = 0; z < mode.map_size; z++) {
+		MinimapPixel *mmpixel = &data->minimap_scan[x + z * mode.map_size];
+		
+		// 计算世界坐标
+		s16 world_x = pos.X - mode.map_size / 2 + x;
+		s16 world_z = pos.Z - mode.map_size / 2 + z;
+		v3s16 world_pos(world_x, mmpixel->height, world_z);
+		
+		// 获取生物群系颜色
+		video::SColor color = getBiomeColor(world_pos, mmpixel->biome_id);
+		
+		map_image->setPixel(x, z, color);
+		
+		// 处理高度图
+		if (heightmap_image) {
+			u8 height_color = rangelim(mmpixel->height * 2, 0, 255);
+			heightmap_image->setPixel(x, z, video::SColor(255, height_color, height_color, height_color));
+		}
 	}
 }
 
@@ -542,6 +547,29 @@ video::ITexture *Minimap::getMinimapTexture()
 	data->map_invalidated = true;
 
 	return data->texture;
+}
+
+video::SColor Minimap::getBiomeColor(v3s16 pos, s16 biome_id)
+{
+	// 如果提供了生物群系ID，直接使用
+	if (biome_id != -1) {
+		// 获取生物群系管理器
+		BiomeManager *biome_mgr = client->getEnv()->getBiomeManager();
+		if (biome_mgr) {
+			// 通过生物群系ID获取生物群系数据
+			Biome *biome = biome_mgr->getBiome(biome_id);
+			if (biome) {
+				return video::SColor(255, biome->color.r, biome->color.g, biome->color.b);
+			}
+		}
+	}
+	// 如果没有提供生物群系ID或获取失败，使用位置获取
+	Biome *biome = client->getEnv()->getBiome(pos);
+	if (!biome) {
+		return video::SColor(255, 128, 128, 128); // 默认灰色
+	}
+	// 从生物群系数据中获取颜色
+	return video::SColor(255, biome->color.r, biome->color.g, biome->color.b);
 }
 
 v3f Minimap::getYawVec()
@@ -751,6 +779,8 @@ void MinimapMapblock::getMinimapNodes(NodeContainer *vmanip, const NodeDefManage
 			if (!surface_found && f.drawtype != NDT_AIRLIKE) {
 				mmpixel->height = y;
 				mmpixel->n = n;
+				// 获取生物群系ID，假设生物群系ID存储在param1中
+				mmpixel->biome_id = n.getParam1();
 				surface_found = true;
 			} else if (f.drawtype == NDT_AIRLIKE) {
 				air_count++;
