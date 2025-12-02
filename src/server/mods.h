@@ -5,7 +5,9 @@
 #pragma once
 
 #include "content/mod_configuration.h"
+#include "mod_load_context.h"
 #include <memory>
+#include <vector>
 
 class ServerScripting;
 
