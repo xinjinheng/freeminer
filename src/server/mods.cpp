@@ -8,6 +8,16 @@
 #include "scripting_server.h"
 #include "content/subgames.h"
 #include "porting.h"
+#include "util/string.h"
+#include <stdexcept>
+#include <filesystem>
+#include <vector>
+#include <chrono>
+#include <fstream>
+#include <mutex>
+#include <iomanip>
+#include <sstream>
+#include <algorithm>
 
 /**
  * Manage server mods
@@ -30,36 +40,129 @@ ServerModManager::ServerModManager(const std::string &worldpath, SubgameSpec gam
 // This function cannot be currenctly easily tested but it should be ASAP
 void ServerModManager::loadMods(ServerScripting &script)
 {
-	// Print mods
-	infostream << "Server: Loading mods: ";
+	ModLoadLogger logger("mod_load.log");
+	std::vector<ModLoadContext> load_contexts;
+
+	// 初始化加载上下文
 	for (const ModSpec &mod : configuration.getMods()) {
-		infostream << mod.name << " ";
+		ModLoadContext context;
+		context.mod_name = mod.name;
+		context.mod_path = mod.path;
+		context.status = ModLoadStatus::PENDING;
+		load_contexts.push_back(context);
 	}
-	infostream << std::endl;
 
-	// Load and run "mod" scripts
-	auto t0 = porting::getTimeMs();
+	// 打印加载的 mod 列表
+	logger.info("System", "Initialization", "Loading mods:");
 	for (const ModSpec &mod : configuration.getMods()) {
-		mod.checkAndLog();
+		logger.info("System", "Initialization", "  - " + mod.name);
+	}
 
-		auto t1 = porting::getTimeMs();
-		std::string script_path = mod.path + DIR_DELIM + "init.lua";
+	// 加载并运行 "mod" 脚本
+	auto t0 = std::chrono::steady_clock::now();
+	for (size_t i = 0; i < configuration.getMods().size(); ++i) {
+		const ModSpec &mod = configuration.getMods()[i];
+		ModLoadContext &context = load_contexts[i];
 
-		if (!fs::PathExists(script_path)) {
-			errorstream << "Ignoring empty mod: "<< mod.name << std::endl;
+		// 开始加载
+		context.status = ModLoadStatus::LOADING;
+		context.start_time = std::chrono::steady_clock::now();
+		logger.info(mod.name, "Loading", "Starting to load mod");
+
+		// 参数校验
+		if (mod.name.empty()) {
+			context.status = ModLoadStatus::FAILED;
+			context.error_message = "Mod name is empty";
+			context.end_time = std::chrono::steady_clock::now();
+			logger.error(mod.name, "Validation", "Mod name is empty");
 			continue;
 		}
 
-		script.loadMod(script_path, mod.name);
-		infostream << "Mod \"" << mod.name << "\" loaded after "
-			<< (porting::getTimeMs() - t1) << " ms" << std::endl;
+		if (mod.path.empty()) {
+			context.status = ModLoadStatus::FAILED;
+			context.error_message = "Mod path is empty";
+			context.end_time = std::chrono::steady_clock::now();
+			logger.error(mod.name, "Validation", "Mod path is empty");
+			continue;
+		}
+
+		// 验证路径合法性
+		if (!fs::IsDir(mod.path)) {
+			context.status = ModLoadStatus::FAILED;
+			context.error_message = "Mod path is not a valid directory: " + mod.path;
+			context.end_time = std::chrono::steady_clock::now();
+			logger.error(mod.name, "Validation", "Mod path is not a valid directory: " + mod.path);
+			continue;
+		}
+
+		// 处理路径拼接，避免连续斜杠
+		std::string script_path = mod.path;
+		if (!script_path.empty() && script_path.back() != DIR_DELIM) {
+			script_path += DIR_DELIM;
+		}
+		script_path += "init.lua";
+
+		context.script_path = script_path;
+
+		// 检查脚本文件是否存在
+		if (!fs::PathExists(script_path)) {
+			context.status = ModLoadStatus::FAILED;
+			context.error_message = "init.lua file not found: " + script_path;
+			context.end_time = std::chrono::steady_clock::now();
+			logger.error(mod.name, "Validation", "init.lua file not found: " + script_path);
+			continue;
+		}
+
+		// 加载 mod，使用 try-catch 捕获异常
+		try {
+			// 创建独立作用域，确保资源释放
+			{
+				script.loadMod(script_path, mod.name);
+			}
+
+			context.status = ModLoadStatus::SUCCESS;
+			context.end_time = std::chrono::steady_clock::now();
+			logger.info(mod.name, "Loading", "Mod loaded successfully");
+		} catch (const std::exception &e) {
+			context.status = ModLoadStatus::FAILED;
+			context.error_message = "Failed to load mod: " + std::string(e.what());
+			context.end_time = std::chrono::steady_clock::now();
+			logger.error(mod.name, "Loading", "Failed to load mod: " + std::string(e.what()));
+		} catch (...) {
+			context.status = ModLoadStatus::FAILED;
+			context.error_message = "Unknown error occurred while loading mod";
+			context.end_time = std::chrono::steady_clock::now();
+			logger.error(mod.name, "Loading", "Unknown error occurred while loading mod");
+		}
+
+		// 记录加载耗时
+		long long duration = context.getDurationMs();
+		logger.info(mod.name, "Loading", "Mod loaded in " + std::to_string(duration) + " ms");
 	}
 
-	// Run a callback when mods are loaded
-	script.on_mods_loaded();
+	// 运行 mod 加载完成回调
+	auto callback_start = std::chrono::steady_clock::now();
+	logger.info("System", "Callback", "Running on_mods_loaded callback");
+	try {
+		script.on_mods_loaded();
+		logger.info("System", "Callback", "on_mods_loaded callback completed successfully");
+	} catch (const std::exception &e) {
+		logger.error("System", "Callback", "on_mods_loaded callback failed: " + std::string(e.what()));
+	} catch (...) {
+		logger.error("System", "Callback", "Unknown error in on_mods_loaded callback");
+	}
+	auto callback_end = std::chrono::steady_clock::now();
 
-	infostream << "All mods loaded after " << (porting::getTimeMs() - t0)
-		<< " ms" << std::endl;
+	// 生成加载报告
+	auto t1 = std::chrono::steady_clock::now();
+	long long total_duration = std::chrono::duration_cast<std::chrono::milliseconds>(t1 - t0).count();
+	long long callback_duration = std::chrono::duration_cast<std::chrono::milliseconds>(callback_end - callback_start).count();
+
+	logger.info("System", "Summary", "All mods loaded after " + std::to_string(total_duration) + " ms");
+	logger.info("System", "Summary", "Callback execution time: " + std::to_string(callback_duration) + " ms");
+
+	// 生成详细报告
+	logger.generateReport(load_contexts);
 }
 
 const ModSpec *ServerModManager::getModSpec(const std::string &modname) const
